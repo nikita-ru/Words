@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Слова">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Слова</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--tx:#111;--sub:#8e8e93;--ac:#007aff;--ok:#34c759;--bad:#ff3b30;--ln:#e5e5ea}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--tx:#fff;--ln:#2c2c2e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:17px -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+#app{max-width:600px;margin:0 auto;min-height:100%;padding:env(safe-area-inset-top) 16px calc(100px + env(safe-area-inset-bottom));position:relative}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 0}
+h1{font-size:32px;margin:0}
+.plus,.link{background:none;border:0;color:var(--ac);font-size:17px;padding:6px 0}
+.plus{font-size:38px;line-height:1;padding:0 4px}
+.list{background:var(--card);border-radius:12px;overflow:hidden}
+.row{padding:12px 16px;border-bottom:1px solid var(--ln)}
+.row:last-child{border:0}
+.row small{display:block;color:var(--sub);margin-top:2px}
+.fab,.bottom{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));padding:0 16px;max-width:600px;margin:0 auto}
+button.b{font-size:18px;font-weight:600;border:0;border-radius:14px;padding:16px;width:100%;background:var(--ac);color:#fff}
+.fab button{box-shadow:0 4px 16px rgba(0,0,0,.3)}
+input{font-size:20px;width:100%;padding:14px;border-radius:12px;border:1px solid var(--ln);background:var(--card);color:var(--tx);margin-bottom:12px}
+label{color:var(--sub);font-size:14px;display:block;margin:8px 0 6px}
+.two{display:flex;gap:10px}
+.no{background:var(--bad)!important}.yes{background:var(--ok)!important}
+.del{background:none!important;color:var(--bad)!important;margin-top:8px}
+.card{background:var(--card);border-radius:20px;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:34px;padding:24px;margin:24px 0;word-break:break-word}
+.card .en{font-size:30px;color:var(--ac);margin-top:20px;min-height:36px}
+.empty{color:var(--sub);text-align:center;margin-top:60px}
+.big{font-size:22px;margin:12px 0 20px}
+</style></head><body><div id="app"></div>
+<script>
+const K='words_v2',S='stats_v2';
+let words=JSON.parse(localStorage.getItem(K)||'[]');
+let stats=JSON.parse(localStorage.getItem(S)||'{}');
+const save=()=>localStorage.setItem(K,JSON.stringify(words));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+if(stats.date!==today())stats={date:today(),c:{}};
+const saveSt=()=>localStorage.setItem(S,JSON.stringify(stats));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+let view='list',editId=null,cur=null,answered=false,tick=0,last=null;
+
+function show(v,id){view=v;editId=id||null;render();window.scrollTo(0,0)}
+
+function listView(){
+  let h='<header><h1>Слова</h1><button class="plus" onclick="show(\'edit\')">+</button></header>';
+  if(!words.length)h+='<div class="empty">Нажмите «+», чтобы добавить первое слово</div>';
+  else h+='<div class="list">'+words.map(w=>`<div class="row" onclick="show('edit',${w.id})">${esc(w.en)}<small>${esc(w.ru)}</small></div>`).join('')+'</div>';
+  if(words.length)h+='<div class="fab"><button class="b" onclick="startStudy()">Учить слова</button></div>';
+  return h;
+}
+function editView(){
+  const w=words.find(x=>x.id===editId);
+  return `<header><button class="link" onclick="show('list')">‹ Назад</button><span></span></header>
+  <label>На английском</label><input id="en" value="${w?esc(w.en):''}" autocapitalize="none" autocorrect="off">
+  <label>На русском</label><input id="ru" value="${w?esc(w.ru):''}" autocapitalize="none">
+  ${w?'<button class="b del" onclick="del()">Удалить слово</button>':''}
+  <div class="bottom"><button class="b" onclick="saveWord()">${w?'Сохранить':'Добавить'}</button></div>`;
+}
+function saveWord(){
+  const en=$('#en').value.trim(),ru=$('#ru').value.trim();
+  if(!en||!ru){alert('Заполните оба поля');return}
+  if(editId){const w=words.find(x=>x.id===editId);w.en=en;w.ru=ru}
+  else words.unshift({id:Date.now(),en,ru,wt:3});
+  save();show('list');
+}
+function del(){if(confirm('Удалить слово?')){words=words.filter(w=>w.id!==editId);save();show('list')}}
+
+function pick(){
+  const pool=words.length>1?words.filter(w=>w.id!==last):words;
+  const ws=pool.map(w=>w.wt*(1+0.25*(tick-(w.seen||0))));
+  let r=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<pool.length;i++){r-=ws[i];if(r<=0)return pool[i]}
+  return pool[pool.length-1];
+}
+function startStudy(){if(stats.date!==today())stats={date:today(),c:{}};cur=pick();answered=false;show('study')}
+function studyView(){
+  return `<header><button class="link" onclick="show('summary')">Закончить тренировку</button><span></span></header>
+  <div class="card"><div>${esc(cur.ru)}</div><div class="en">${answered?esc(cur.en):''}</div></div>
+  <div class="bottom">${answered?'<button class="b" onclick="next()">Дальше</button>':
+  '<div class="two"><button class="b no" onclick="ans(false)">Не помню</button><button class="b yes" onclick="ans(true)">Помню</button></div>'}</div>`;
+}
+function ans(ok){
+  cur.wt=ok?Math.max(0.5,cur.wt*0.6):Math.min(10,cur.wt*2);
+  tick++;cur.seen=tick;last=cur.id;
+  stats.c[cur.id]=(stats.c[cur.id]||0)+1;
+  save();saveSt();answered=true;render();
+}
+function next(){cur=pick();answered=false;render()}
+function summaryView(){
+  const ids=Object.keys(stats.c);
+  const total=ids.reduce((a,i)=>a+stats.c[i],0);
+  const rows=ids.map(i=>[words.find(w=>w.id==i),stats.c[i]]).filter(x=>x[0]).sort((a,b)=>b[1]-a[1]);
+  return `<header><h1>Итоги</h1></header>
+  <div class="big">Сегодня повторено: ${total}<br>Разных слов: ${rows.length}</div>
+  ${rows.length?'<div class="list">'+rows.map(([w,n])=>`<div class="row">${esc(w.en)} — ${esc(w.ru)} (${n})</div>`).join('')+'</div>':'<div class="empty">Пока ничего не повторено</div>'}
+  <div class="bottom"><button class="b" onclick="show('list')">Готово</button></div>`;
+}
+function render(){
+  $('#app').innerHTML={list:listView,edit:editView,study:studyView,summary:summaryView}[view]();
+}
+render();
+</script></body></html>
