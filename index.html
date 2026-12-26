@@ -33,6 +33,7 @@ label{color:var(--sub);font-size:14px;display:block;margin:8px 0 6px}
 .card .en{font-size:30px;color:var(--ac);margin-top:20px;min-height:36px}
 .empty{color:var(--sub);text-align:center;margin-top:60px}
 .exp{background:var(--card)!important;color:var(--ac)!important;margin-top:16px;border:1px solid var(--ln)!important}
+.show{background:var(--card)!important;color:var(--ac)!important;border:1px solid var(--ln)!important;margin-bottom:10px}
 .big{font-size:22px;margin:12px 0 20px}
 </style></head><body><div id="app"></div>
 <script>
@@ -45,7 +46,7 @@ if(stats.date!==today())stats={date:today(),c:{}};
 const saveSt=()=>localStorage.setItem(S,JSON.stringify(stats));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=s=>document.querySelector(s);
-let view='list',editId=null,cur=null,answered=false,tick=0,last=null;
+let view='list',editId=null,cur=null,answered=false,revealed=false,tick=0,last=null;
 
 function show(v,id){view=v;editId=id||null;render();window.scrollTo(0,0)}
 
@@ -90,20 +91,20 @@ function pick(){
   for(let i=0;i<pool.length;i++){r-=ws[i];if(r<=0)return pool[i]}
   return pool[pool.length-1];
 }
-function startStudy(){if(stats.date!==today())stats={date:today(),c:{}};cur=pick();answered=false;show('study')}
+function startStudy(){if(stats.date!==today())stats={date:today(),c:{}};cur=pick();answered=false;revealed=false;show('study')}
 function studyView(){
   return `<header><button class="link" onclick="show('summary')">Закончить тренировку</button><span></span></header>
-  <div class="card"><div>${esc(cur.ru)}</div><div class="en">${answered?esc(cur.en):''}</div></div>
+  <div class="card"><div>${esc(cur.ru)}</div><div class="en">${(answered||revealed)?esc(cur.en):''}</div></div>
   <div class="bottom">${answered?'<button class="b" onclick="next()">Дальше</button>':
-  '<div class="two"><button class="b no" onclick="ans(false)">Не помню</button><button class="b yes" onclick="ans(true)">Помню</button></div>'}</div>`;
+  (revealed?'':'<button class="b show" onclick="revealed=true;render()">Показать слово</button>')+'<div class="two"><button class="b no" onclick="ans(false)">Не помню</button><button class="b yes" onclick="ans(true)">Помню</button></div>'}</div>`;
 }
 function ans(ok){
   cur.wt=ok?Math.max(0.5,cur.wt*0.6):Math.min(10,cur.wt*2);
   tick++;cur.seen=tick;last=cur.id;
   stats.c[cur.id]=(stats.c[cur.id]||0)+1;
-  save();saveSt();answered=true;render();
+  save();saveSt();if(revealed){next()}else{answered=true;render()}
 }
-function next(){cur=pick();answered=false;render()}
+function next(){cur=pick();answered=false;revealed=false;render()}
 function summaryView(){
   const ids=Object.keys(stats.c);
   const total=ids.reduce((a,i)=>a+stats.c[i],0);
