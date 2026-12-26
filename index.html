@@ -32,6 +32,7 @@ label{color:var(--sub);font-size:14px;display:block;margin:8px 0 6px}
 .card{background:var(--card);border-radius:20px;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:34px;padding:24px;margin:24px 0;word-break:break-word}
 .card .en{font-size:30px;color:var(--ac);margin-top:20px;min-height:36px}
 .empty{color:var(--sub);text-align:center;margin-top:60px}
+.exp{background:var(--card)!important;color:var(--ac)!important;margin-top:16px;border:1px solid var(--ln)!important}
 .big{font-size:22px;margin:12px 0 20px}
 </style></head><body><div id="app"></div>
 <script>
@@ -52,6 +53,7 @@ function listView(){
   let h='<header><h1>Слова</h1><button class="plus" onclick="show(\'edit\')">+</button></header>';
   if(!words.length)h+='<div class="empty">Нажмите «+», чтобы добавить первое слово</div>';
   else h+='<div class="list">'+words.map(w=>`<div class="row" onclick="show('edit',${w.id})">${esc(w.en)}<small>${esc(w.ru)}</small></div>`).join('')+'</div>';
+  if(words.length)h+='<button class="b exp" onclick="exportWords()">Экспорт слов</button>';
   if(words.length)h+='<div class="fab"><button class="b" onclick="startStudy()">Учить слова</button></div>';
   return h;
 }
@@ -62,6 +64,15 @@ function editView(){
   <label>На русском</label><input id="ru" value="${w?esc(w.ru):''}" autocapitalize="none">
   ${w?'<button class="b del" onclick="del()">Удалить слово</button>':''}
   <div class="bottom"><button class="b" onclick="saveWord()">${w?'Сохранить':'Добавить'}</button></div>`;
+}
+async function exportWords(){
+  const txt=words.slice().reverse().map(w=>w.en+' — '+w.ru).join('\n');
+  const file=new File([txt],'words.txt',{type:'text/plain'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Мои слова'});return}
+    if(navigator.share){await navigator.share({title:'Мои слова',text:txt});return}
+  }catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='words.txt';a.click();
 }
 function saveWord(){
   const en=$('#en').value.trim(),ru=$('#ru').value.trim();
